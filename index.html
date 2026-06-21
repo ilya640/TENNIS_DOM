@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>TENNIS_DOM</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+        
+        #game-container {
+            text-align: center;
+        }
+        
+        .scoreboard {
+            color: #fff;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        #field-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        
+        #field {
+            position: relative;
+            background: #ff0;
+            border: 3px solid #fff;
+            margin: 0;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        
+        .paddle {
+            position: absolute;
+            border-radius: 4px;
+        }
+        
+        #ball {
+            position: absolute;
+            background: red;
+            border-radius: 50%;
+            box-shadow: 0 0 6px red;
+        }
+        
+        #startButton {
+            position: absolute;
+            top: -35px;
+            left: 0;
+            background: #888;
+            color: #fff;
+            border: none;
+            border-radius: 0;
+            font-size: 16px;
+            padding: 6px 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        #startButton:hover {
+            background: #999;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <div class="scoreboard">
+            <span id="leftScore">0</span> : <span id="rightScore">0</span>
+        </div>
+        <div id="field-wrapper">
+            <div id="field">
+                <div id="leftPaddle" class="paddle"></div>
+                <div id="rightPaddle" class="paddle"></div>
+                <div id="ball"></div>
+            </div>
+            <button id="startButton">Старт!</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const FIELD_WIDTH = 800;
+            const FIELD_HEIGHT = 500;
+            const PADDLE_WIDTH = 10;
+            const PADDLE_HEIGHT = 80;
+            const BALL_SIZE = 20;
+            const PADDLE_OFFSET = 20;
+            const PADDLE_SPEED = 6;
+            const BALL_SPEED = 6;
+
+            const field = document.getElementById('field');
+            const leftPaddle = document.getElementById('leftPaddle');
+            const rightPaddle = document.getElementById('rightPaddle');
+            const ballEl = document.getElementById('ball');
+            const leftScoreSpan = document.getElementById('leftScore');
+            const rightScoreSpan = document.getElementById('rightScore');
+            const startBtn = document.getElementById('startButton');
+
+            field.style.width = FIELD_WIDTH + 'px';
+            field.style.height = FIELD_HEIGHT + 'px';
+
+            leftPaddle.style.width = PADDLE_WIDTH + 'px';
+            leftPaddle.style.height = PADDLE_HEIGHT + 'px';
+            rightPaddle.style.width = PADDLE_WIDTH + 'px';
+            rightPaddle.style.height = PADDLE_HEIGHT + 'px';
+            ballEl.style.width = BALL_SIZE + 'px';
+            ballEl.style.height = BALL_SIZE + 'px';
+
+            leftPaddle.style.background = '#0a0';
+            rightPaddle.style.background = '#00f';
+
+            leftPaddle.style.left = PADDLE_OFFSET + 'px';
+            rightPaddle.style.left = (FIELD_WIDTH - PADDLE_OFFSET - PADDLE_WIDTH) + 'px';
+
+            let leftPaddleY = (FIELD_HEIGHT - PADDLE_HEIGHT) / 2;
+            let rightPaddleY = (FIELD_HEIGHT - PADDLE_HEIGHT) / 2;
+            let ballX = (FIELD_WIDTH - BALL_SIZE) / 2;
+            let ballY = (FIELD_HEIGHT - BALL_SIZE) / 2;
+            let ballVX = 0;
+            let ballVY = 0;
+            let ballActive = false;
+            let leftScore = 0;
+            let rightScore = 0;
+
+            const keys = {
+                shift: false,
+                ctrl: false,
+                up: false,
+                down: false
+            };
+
+            function updatePositions() {
+                leftPaddle.style.top = leftPaddleY + 'px';
+                rightPaddle.style.top = rightPaddleY + 'px';
+                ballEl.style.left = ballX + 'px';
+                ballEl.style.top = ballY + 'px';
+            }
+
+            function updateScoreDisplay() {
+                leftScoreSpan.textContent = leftScore;
+                rightScoreSpan.textContent = rightScore;
+            }
+
+            function randomDirection() {
+                const dir = Math.random() < 0.5 ? -1 : 1;
+                const angle = (Math.random() - 0.5) * (Math.PI / 4);
+                return {
+                    vx: dir * BALL_SPEED * Math.cos(angle),
+                    vy: BALL_SPEED * Math.sin(angle)
+                };
+            }
+
+            function launchBall() {
+                ballX = (FIELD_WIDTH - BALL_SIZE) / 2;
+                ballY = (FIELD_HEIGHT - BALL_SIZE) / 2;
+                const dir = randomDirection();
+                ballVX = dir.vx;
+                ballVY = dir.vy;
+                ballActive = true;
+            }
+
+            function bounceFromPaddle(paddleY, paddleHeight, isLeftPaddle) {
+                const hitPos = (ballY + BALL_SIZE / 2) - (paddleY + paddleHeight / 2);
+                const maxAngle = Math.PI / 4;
+                let angle = (hitPos / (paddleHeight / 2)) * maxAngle;
+                if (angle > maxAngle) angle = maxAngle;
+                if (angle < -maxAngle) angle = -maxAngle;
+
+                if (isLeftPaddle) {
+                    ballVX = BALL_SPEED * Math.cos(angle);
+                    ballVY = BALL_SPEED * Math.sin(angle);
+                    ballX = PADDLE_OFFSET + PADDLE_WIDTH;
+                } else {
+                    ballVX = -BALL_SPEED * Math.cos(angle);
+                    ballVY = BALL_SPEED * Math.sin(angle);
+                    ballX = FIELD_WIDTH - PADDLE_OFFSET - PADDLE_WIDTH - BALL_SIZE;
+                }
+            }
+
+            function gameLoop() {
+                if (keys.shift) {
+                    leftPaddleY = Math.max(0, leftPaddleY - PADDLE_SPEED);
+                }
+                if (keys.ctrl) {
+                    leftPaddleY = Math.min(FIELD_HEIGHT - PADDLE_HEIGHT, leftPaddleY + PADDLE_SPEED);
+                }
+                if (keys.up) {
+                    rightPaddleY = Math.max(0, rightPaddleY - PADDLE_SPEED);
+                }
+                if (keys.down) {
+                    rightPaddleY = Math.min(FIELD_HEIGHT - PADDLE_HEIGHT, rightPaddleY + PADDLE_SPEED);
+                }
+
+                if (ballActive) {
+                    ballX += ballVX;
+                    ballY += ballVY;
+
+                    if (ballY <= 0) {
+                        ballY = 0;
+                        ballVY = -ballVY;
+                    } else if (ballY >= FIELD_HEIGHT - BALL_SIZE) {
+                        ballY = FIELD_HEIGHT - BALL_SIZE;
+                        ballVY = -ballVY;
+                    }
+
+                    if (ballVX < 0 &&
+                        ballX <= PADDLE_OFFSET + PADDLE_WIDTH &&
+                        ballX + BALL_SIZE >= PADDLE_OFFSET &&
+                        ballY + BALL_SIZE >= leftPaddleY &&
+                        ballY <= leftPaddleY + PADDLE_HEIGHT) {
+                        bounceFromPaddle(leftPaddleY, PADDLE_HEIGHT, true);
+                    } else if (ballVX > 0 &&
+                        ballX + BALL_SIZE >= FIELD_WIDTH - PADDLE_OFFSET - PADDLE_WIDTH &&
+                        ballX <= FIELD_WIDTH - PADDLE_OFFSET &&
+                        ballY + BALL_SIZE >= rightPaddleY &&
+                        ballY <= rightPaddleY + PADDLE_HEIGHT) {
+                        bounceFromPaddle(rightPaddleY, PADDLE_HEIGHT, false);
+                    }
+
+                    if (ballX + BALL_SIZE <= 0) {
+                        rightScore++;
+                        ballX = 0;
+                        ballActive = false;
+                        updateScoreDisplay();
+                    } else if (ballX >= FIELD_WIDTH) {
+                        leftScore++;
+                        ballX = FIELD_WIDTH - BALL_SIZE;
+                        ballActive = false;
+                        updateScoreDisplay();
+                    }
+                }
+
+                updatePositions();
+            }
+
+            function handleKeyDown(e) {
+                if (e.key === 'Shift') {
+                    e.preventDefault();
+                    keys.shift = true;
+                } else if (e.key === 'Control') {
+                    e.preventDefault();
+                    keys.ctrl = true;
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    keys.up = true;
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    keys.down = true;
+                }
+            }
+
+            function handleKeyUp(e) {
+                if (e.key === 'Shift') {
+                    keys.shift = false;
+                } else if (e.key === 'Control') {
+                    keys.ctrl = false;
+                } else if (e.key === 'ArrowUp') {
+                    keys.up = false;
+                } else if (e.key === 'ArrowDown') {
+                    keys.down = false;
+                }
+            }
+
+            startBtn.addEventListener('click', launchBall);
+
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+
+            updatePositions();
+            updateScoreDisplay();
+            setInterval(gameLoop, 20);
+        })();
+    </script>
+</body>
+
+</html>
